@@ -30,6 +30,8 @@ jobs:
 
       - name: Execute Postman Collection
         run: |
+          mkdir -p Newman/Reports
+
           newman run "Collections/RESTful Booker API.postman_collection.json" \
             -e "Environments/QA.postman_environment.json" \
             --env-var "base_url=https://restful-booker.herokuapp.com" \
@@ -37,8 +39,52 @@ jobs:
             --folder "02 - Create Booking" \
             --folder "03 - Get Booking" \
             --folder "04 - Update Booking" \
-            -r cli,htmlextra \
-            --reporter-htmlextra-export "Newman/Reports/newman-report.html"
+            -r cli,htmlextra,json \
+            --reporter-htmlextra-export "Newman/Reports/newman-report.html" \
+            --reporter-json-export "Newman/Reports/newman-results.json"
+
+      - name: Publish Newman Test Summary
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          const file = 'Newman/Reports/newman-results.json';
+          const summary = process.env.GITHUB_STEP_SUMMARY;
+
+          if (!fs.existsSync(file)) {
+            fs.appendFileSync(summary, '## Newman API Test Summary\n\nNo test results file was generated.\n');
+            process.exit(0);
+          }
+
+          const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+          const stats = report.run.stats;
+
+          const requests = stats.requests;
+          const assertions = stats.assertions;
+
+          const passed = assertions.total - assertions.failed;
+          const status = assertions.failed === 0 ? 'PASSED' : 'FAILED';
+
+          const content = `
+          ## Newman API Test Summary
+
+          **Overall Status: ${status}**
+
+          | Metric | Total | Failed | Passed |
+          |---|---:|---:|---:|
+          | Requests | ${requests.total} | ${requests.failed} | ${requests.total - requests.failed} |
+          | Assertions | ${assertions.total} | ${assertions.failed} | ${passed} |
+
+          **Execution Duration:** ${report.run.timings.completed - report.run.timings.started} ms
+
+          **Collection:** RESTful Booker API
+
+          **Environment:** QA
+          `;
+
+          fs.appendFileSync(summary, content);
+          NODE
 
       - name: Upload Newman HTML Report
         if: always()
