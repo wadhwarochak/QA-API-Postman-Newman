@@ -1,0 +1,16 @@
+# Newman generated reports
+Newman/Reports/*
+
+# Temporary output
+zOutput/
+
+# Environment secrets and local overrides
+.env
+.env.*
+
+# Node.js
+node_modules/
+
+# Operating system
+.DS_Store
+Thumbs.db
